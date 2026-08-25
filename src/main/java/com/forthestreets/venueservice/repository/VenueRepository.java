@@ -6,27 +6,97 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 
+/**
+ * Spatial access to venues.
+ *
+ * <p><b>Why the ::geography casts repeat.</b> {@code idx_venues_location_geography}
+ * is a functional GiST index built on {@code (location::geography)}. The planner
+ * only uses a functional index when the query expression matches it character for
+ * character, so every predicate below casts the same way rather than binding a
+ * pre-cast parameter or hiding the origin in a CTE.
+ *
+ * <p><b>Why {@code <->} and not {@code ORDER BY ST_Distance(...)}.</b> The KNN
+ * operator lets the same GiST index return rows already in distance order, so
+ * {@code LIMIT} stops the scan early instead of sorting the whole result set.
+ */
 @Repository
 public interface VenueRepository extends JpaRepository<Venue, Long> {
 
     /**
-     * Finds all venues within a given radius (meters) of a specific latitude/longitude coordinate.
-     * ST_DWithin checks if geometries are within a distance.
-     * ST_SetSRID/ST_MakePoint constructs a native PostGIS point from inputs.
+     * Venues within {@code radiusInMeters} of the origin, nearest first.
      */
     @Query(value = """
-        SELECT * FROM venues v
-        WHERE ST_DWithin(
-            v.location::geography,
-            ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
-            :radiusInMeters
-        )
-    """, nativeQuery = true)
-    List<Venue> findVenuesNearby(
+            SELECT v.id             AS "id",
+                   v.name           AS "name",
+                   v.address        AS "address",
+                   ST_Y(v.location) AS "latitude",
+                   ST_X(v.location) AS "longitude",
+                   v.time_zone      AS "timeZone",
+                   ST_Distance(
+                       v.location::geography,
+                       ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
+                   )                AS "distanceMeters"
+            FROM venues v
+            WHERE ST_DWithin(
+                      v.location::geography,
+                      ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
+                      :radiusInMeters
+                  )
+            ORDER BY v.location::geography <-> ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<NearbyVenueProjection> findVenuesNearby(
             @Param("latitude") double latitude,
             @Param("longitude") double longitude,
-            @Param("radiusInMeters") double radiusInMeters
+            @Param("radiusInMeters") double radiusInMeters,
+            @Param("limit") int limit,
+            @Param("offset") int offset
+    );
+
+    /**
+     * The query FTS exists to answer: venues within the radius that have at least
+     * one special running at {@code now}, nearest first.
+     *
+     * <p>The EXISTS sub-select is index-backed by {@code idx_events_live} and stops
+     * at the first matching row per venue, so a bar with forty specials costs the
+     * same as a bar with one.
+     */
+    @Query(value = """
+            SELECT v.id             AS "id",
+                   v.name           AS "name",
+                   v.address        AS "address",
+                   ST_Y(v.location) AS "latitude",
+                   ST_X(v.location) AS "longitude",
+                   v.time_zone      AS "timeZone",
+                   ST_Distance(
+                       v.location::geography,
+                       ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
+                   )                AS "distanceMeters"
+            FROM venues v
+            WHERE ST_DWithin(
+                      v.location::geography,
+                      ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
+                      :radiusInMeters
+                  )
+              AND EXISTS (
+                      SELECT 1
+                      FROM events e
+                      WHERE e.venue_id   = v.id
+                        AND e.start_time <= :now
+                        AND e.end_time   >= :now
+                  )
+            ORDER BY v.location::geography <-> ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<NearbyVenueProjection> findVenuesNearbyWithLiveSpecials(
+            @Param("latitude") double latitude,
+            @Param("longitude") double longitude,
+            @Param("radiusInMeters") double radiusInMeters,
+            @Param("now") Instant now,
+            @Param("limit") int limit,
+            @Param("offset") int offset
     );
 }

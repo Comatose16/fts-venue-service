@@ -4,11 +4,22 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
+      # Flyway owns DDL. This is the assertion that the running code and the
+      # migrated schema agree — never change it to update/create.
       ddl-auto: validate
+  flyway:
+    # Guardrail against ever dropping a schema, in any environment. Local resets
+    # go through `docker compose down -v`, which does not need Flyway clean.
+    clean-disabled: true
+
 server:
   port: 8080
 
 management:
+  # Operational endpoints live on their own port so /actuator/prometheus is
+  # never served on the public listener. Lock 8081 to the VPC security group.
+  server:
+    port: 8081
   endpoints:
     web:
       exposure:
@@ -16,3 +27,7 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+      # Splits health into /actuator/health/readiness and /liveness, which is
+      # what ECS task health checks and ALB target groups want to poll.
+      probes:
+        enabled: true

@@ -1,9 +1,16 @@
 package com.forthestreets.venueservice.service;
 
+import com.forthestreets.venueservice.domain.Event;
+import com.forthestreets.venueservice.domain.FlashDeal;
+import com.forthestreets.venueservice.domain.HappyHour;
 import com.forthestreets.venueservice.domain.Venue;
+import com.forthestreets.venueservice.dto.LiveVenueResponse;
+import com.forthestreets.venueservice.dto.NearbyVenueResponse;
 import com.forthestreets.venueservice.dto.VenueRequest;
 import com.forthestreets.venueservice.dto.VenueResponse;
 import com.forthestreets.venueservice.exception.VenueNotFoundException;
+import com.forthestreets.venueservice.repository.EventRepository;
+import com.forthestreets.venueservice.repository.NearbyVenueProjection;
 import com.forthestreets.venueservice.repository.VenueRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,17 +21,23 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,10 +45,20 @@ class BarServiceTest {
 
     public static final int GPS_COORDINATE_PROJECTION = 4326;
 
+    /** 2026-08-24T23:30:00Z — 4:30 PM in Los Angeles, mid happy hour. */
+    private static final Instant NOW = Instant.parse("2026-08-24T23:30:00Z");
+
+    private static final double INTUIT_DOME_LAT = 33.9456;
+    private static final double INTUIT_DOME_LNG = -118.3418;
+    private static final int DEFAULT_LIMIT = 50;
+    private static final int DEFAULT_OFFSET = 0;
+
     @Mock
     private VenueRepository venueRepository;
 
-    @InjectMocks
+    @Mock
+    private EventRepository eventRepository;
+
     private BarService venueService;
 
     private GeometryFactory geometryFactory;
@@ -44,8 +67,11 @@ class BarServiceTest {
     void setUp() {
         // SRID 4326 is standard GPS coordinates projection
         geometryFactory = new GeometryFactory(new PrecisionModel(), GPS_COORDINATE_PROJECTION);
-    }
 
+        // A pinned clock, so "what's live right now" is a deterministic question.
+        Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
+        venueService = new BarService(venueRepository, eventRepository, fixedClock);
+    }
 
     @Nested
     @DisplayName("Create Venue Tests")
@@ -72,6 +98,7 @@ class BarServiceTest {
             assertThat(response.name()).isEqualTo("The Miracle Theater");
             assertThat(response.latitude()).isEqualTo(33.9617);
             assertThat(response.longitude()).isEqualTo(-118.3533);
+            assertThat(response.timeZone()).isEqualTo("America/Los_Angeles");
             verify(venueRepository, times(1)).save(any(Venue.class));
         }
     }
@@ -123,46 +150,130 @@ class BarServiceTest {
     class NearbyVenuesTests {
 
         @Test
-        @DisplayName("Success: Should return populated list of mapped nearby VenueResponses")
+        @DisplayName("Success: Should map projections to responses and convert distance to miles")
         void shouldReturnNearbyVenues() {
-            double latitude = 33.9456;
-            double longitude = -118.3418;
             double radiusInMeters = 5000.0;
 
-            Point locationPoint = geometryFactory.createPoint(new Coordinate(-118.3533, 33.9617));
-            Venue venue = new Venue();
-            venue.setId(1L);
-            venue.setName("Close Spot");
-            venue.setLocation(locationPoint);
+            // 3701.49m ≈ 2.3 miles
+            when(venueRepository.findVenuesNearby(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, DEFAULT_LIMIT, DEFAULT_OFFSET))
+                    .thenReturn(List.of(projection(1L, "Close Spot", 33.9617, -118.3533, 3701.49)));
 
-            when(venueRepository.findVenuesNearby(latitude, longitude, radiusInMeters))
-                    .thenReturn(List.of(venue));
-
-            List<VenueResponse> response = venueService.getVenuesNearby(latitude, longitude, radiusInMeters);
+            List<NearbyVenueResponse> response = venueService.getVenuesNearby(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, DEFAULT_LIMIT, DEFAULT_OFFSET);
 
             assertThat(response).hasSize(1);
             assertThat(response.getFirst().name()).isEqualTo("Close Spot");
             assertThat(response.getFirst().latitude()).isEqualTo(33.9617);
             assertThat(response.getFirst().longitude()).isEqualTo(-118.3533);
-
-            verify(venueRepository, times(1)).findVenuesNearby(latitude, longitude, radiusInMeters);
+            assertThat(response.getFirst().distanceMeters()).isEqualTo(3701.5);
+            assertThat(response.getFirst().distanceMiles()).isCloseTo(2.3, within(0.05));
         }
 
         @Test
         @DisplayName("Success: Should return empty list when no venues sit inside coordinates range boundary")
         void shouldReturnEmptyListWhenNoVenuesNearby() {
-            double latitude = 33.9456;
-            double longitude = -118.3418;
             double radiusInMeters = 5000.0;
 
-            when(venueRepository.findVenuesNearby(anyDouble(), anyDouble(), anyDouble()))
+            when(venueRepository.findVenuesNearby(anyDouble(), anyDouble(), anyDouble(), anyInt(), anyInt()))
                     .thenReturn(Collections.emptyList());
 
-
-            List<VenueResponse> response = venueService.getVenuesNearby(latitude, longitude, radiusInMeters);
+            List<NearbyVenueResponse> response = venueService.getVenuesNearby(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, DEFAULT_LIMIT, DEFAULT_OFFSET);
 
             assertThat(response).isEmpty();
-            verify(venueRepository, times(1)).findVenuesNearby(latitude, longitude, radiusInMeters);
+        }
+    }
+
+    @Nested
+    @DisplayName("Live Specials Discovery Tests")
+    class LiveVenuesTests {
+
+        @Test
+        @DisplayName("Success: Should nest each venue's live specials and render hours in the venue's own zone")
+        void shouldNestLiveSpecialsUnderTheirVenue() {
+            double radiusInMeters = 5000.0;
+
+            when(venueRepository.findVenuesNearbyWithLiveSpecials(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, NOW, DEFAULT_LIMIT, DEFAULT_OFFSET))
+                    .thenReturn(List.of(projection(1L, "The Nile Bar", 33.9617, -118.3533, 1200.0)));
+
+            Venue nile = new Venue();
+            nile.setId(1L);
+            nile.setName("The Nile Bar");
+
+            // 4:00 PM – 7:00 PM Pacific on the pinned day.
+            HappyHour happyHour = new HappyHour(
+                    "Market Street After-Work Specials", "$2 off drafts",
+                    Instant.parse("2026-08-24T23:00:00Z"), Instant.parse("2026-08-25T02:00:00Z"),
+                    nile, "$3 Draft Beers", "$5 Cheeseburgers");
+            happyHour.setId(100L);
+
+            when(eventRepository.findActiveEventsForVenues(List.of(1L), NOW))
+                    .thenReturn(List.<Event>of(happyHour));
+
+            List<LiveVenueResponse> response = venueService.getLiveVenuesNearby(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, DEFAULT_LIMIT, DEFAULT_OFFSET);
+
+            assertThat(response).hasSize(1);
+            LiveVenueResponse venue = response.getFirst();
+            assertThat(venue.name()).isEqualTo("The Nile Bar");
+            assertThat(venue.specials()).hasSize(1);
+
+            var special = venue.specials().getFirst();
+            assertThat(special.type()).isEqualTo("HAPPY_HOUR");
+            assertThat(special.drinkSpecials()).isEqualTo("$3 Draft Beers");
+            assertThat(special.foodSpecials()).isEqualTo("$5 Cheeseburgers");
+            assertThat(special.conditions()).isNull();
+
+            // The whole point of storing instants plus a venue zone: 23:00Z renders
+            // as the 4:00 PM that is actually printed on the bar's door.
+            assertThat(special.localStartTime()).isEqualTo("4:00 PM");
+            assertThat(special.localEndTime()).isEqualTo("7:00 PM");
+        }
+
+        @Test
+        @DisplayName("Success: A FlashDeal carries no drink, food, or condition copy")
+        void shouldMapFlashDealWithoutSubtypeCopy() {
+            double radiusInMeters = 5000.0;
+
+            when(venueRepository.findVenuesNearbyWithLiveSpecials(
+                    anyDouble(), anyDouble(), anyDouble(), any(Instant.class), anyInt(), anyInt()))
+                    .thenReturn(List.of(projection(2L, "Three Weavers", 33.9309, -118.3374, 800.0)));
+
+            Venue weavers = new Venue();
+            weavers.setId(2L);
+
+            FlashDeal flashDeal = new FlashDeal(
+                    "Game Day IPA Pint Special", "Flash sale",
+                    NOW.minusSeconds(1800), NOW.plusSeconds(7200), weavers, true);
+            flashDeal.setId(200L);
+
+            when(eventRepository.findActiveEventsForVenues(List.of(2L), NOW))
+                    .thenReturn(List.<Event>of(flashDeal));
+
+            List<LiveVenueResponse> response = venueService.getLiveVenuesNearby(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, DEFAULT_LIMIT, DEFAULT_OFFSET);
+
+            var special = response.getFirst().specials().getFirst();
+            assertThat(special.type()).isEqualTo("FLASH_DEAL");
+            assertThat(special.drinkSpecials()).isNull();
+            assertThat(special.foodSpecials()).isNull();
+            assertThat(special.conditions()).isNull();
+        }
+
+        @Test
+        @DisplayName("Success: Should short-circuit without a second query when no venues match")
+        void shouldSkipEventLookupWhenNoVenuesMatch() {
+            when(venueRepository.findVenuesNearbyWithLiveSpecials(
+                    anyDouble(), anyDouble(), anyDouble(), any(Instant.class), anyInt(), anyInt()))
+                    .thenReturn(Collections.emptyList());
+
+            List<LiveVenueResponse> response = venueService.getLiveVenuesNearby(
+                    INTUIT_DOME_LAT, INTUIT_DOME_LNG, 5000.0, DEFAULT_LIMIT, DEFAULT_OFFSET);
+
+            assertThat(response).isEmpty();
+            verifyNoInteractions(eventRepository);
         }
     }
 
@@ -173,7 +284,6 @@ class BarServiceTest {
         @Test
         @DisplayName("Success: Should update entity fields and recalculate spatial coordinates point successfully")
         void shouldUpdateVenueSuccessfully() {
-            // Given
             Long venueId = 5L;
             VenueRequest updateRequest = new VenueRequest("Updated Name", "New Road, CA", 34.0, -118.0);
 
@@ -202,31 +312,46 @@ class BarServiceTest {
         @Test
         @DisplayName("Success: Should trigger repository deletion sequence when ID exists in DB")
         void shouldDeleteVenueSuccessfully() {
-            // Given
             Long idToDelete = 15L;
             when(venueRepository.existsById(idToDelete)).thenReturn(true);
             doNothing().when(venueRepository).deleteById(idToDelete);
 
-            // When
             venueService.deleteVenue(idToDelete);
 
-            // Then
             verify(venueRepository, times(1)).deleteById(idToDelete);
         }
 
         @Test
         @DisplayName("Exception: Should raise VenueNotFoundException during deletion if ID does not exist")
         void shouldThrowExceptionWhenDeletingNonexistentVenue() {
-            // Given
             Long badId = 999L;
             when(venueRepository.existsById(badId)).thenReturn(false);
 
-            // When & Then
             assertThatThrownBy(() -> venueService.deleteVenue(badId))
                     .isInstanceOf(VenueNotFoundException.class)
                     .hasMessageContaining(String.format("Venue with ID %d could not be found", badId));
 
             verify(venueRepository, never()).deleteById(anyLong());
         }
+    }
+
+    /**
+     * A plain stand-in for the Spring Data interface projection.
+     *
+     * <p>Cheaper to read than six Mockito stubs per venue, and it fails to compile
+     * if the projection interface changes shape — which is the point.
+     */
+    private static NearbyVenueProjection projection(Long id, String name,
+                                                    double latitude, double longitude,
+                                                    double distanceMeters) {
+        return new NearbyVenueProjection() {
+            @Override public Long getId() { return id; }
+            @Override public String getName() { return name; }
+            @Override public String getAddress() { return name + " address"; }
+            @Override public Double getLatitude() { return latitude; }
+            @Override public Double getLongitude() { return longitude; }
+            @Override public String getTimeZone() { return ZoneId.of("America/Los_Angeles").getId(); }
+            @Override public Double getDistanceMeters() { return distanceMeters; }
+        };
     }
 }

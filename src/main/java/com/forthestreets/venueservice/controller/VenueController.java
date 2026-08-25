@@ -1,5 +1,7 @@
 package com.forthestreets.venueservice.controller;
 
+import com.forthestreets.venueservice.dto.LiveVenueResponse;
+import com.forthestreets.venueservice.dto.NearbyVenueResponse;
 import com.forthestreets.venueservice.dto.VenueRequest;
 import com.forthestreets.venueservice.dto.VenueResponse;
 import com.forthestreets.venueservice.service.VenueService;
@@ -10,6 +12,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.slf4j.Logger;
@@ -68,21 +72,57 @@ public class VenueController {
 
     @GetMapping("/nearby")
     @Operation(summary = "Perform spatial sweep for nearby venues",
-            description = "Executes native PostGIS ST_DWithin geography query to find active venues within a given radius.")
+            description = "Executes a native PostGIS ST_DWithin geography query and returns venues nearest first, "
+                    + "each carrying its distance from the search origin.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "List of venues retrieved within radius")
+            @ApiResponse(responseCode = "200", description = "List of venues retrieved within radius"),
+            @ApiResponse(responseCode = "400", description = "Coordinates, radius, or paging arguments out of range")
     })
-    public ResponseEntity<List<VenueResponse>> getVenuesNearby(
-            @RequestParam double latitude,
-            @RequestParam double longitude,
-            @RequestParam(defaultValue = "5.0") @Min(1) @Max(100) double radiusInMiles) {
+    public ResponseEntity<List<NearbyVenueResponse>> getVenuesNearby(
+            @RequestParam @DecimalMin("-90.0") @DecimalMax("90.0") double latitude,
+            @RequestParam @DecimalMin("-180.0") @DecimalMax("180.0") double longitude,
+            @RequestParam(defaultValue = "5.0") @Min(1) @Max(100) double radiusInMiles,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+            @RequestParam(defaultValue = "0") @Min(0) int offset) {
 
         log.debug("Scanning nearby venues around coordinates: ({}, {}) within radius: {} miles",
                 latitude, longitude, radiusInMiles);
 
         double radiusInMeters = milesToMeters(radiusInMiles);
 
-        List<VenueResponse> response = venueService.getVenuesNearby(latitude, longitude, radiusInMeters);
+        List<NearbyVenueResponse> response =
+                venueService.getVenuesNearby(latitude, longitude, radiusInMeters, limit, offset);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/live")
+    @Operation(summary = "Find what's happening right now, nearby",
+            description = "The core FTS discovery query. Returns venues within the radius that have at least one "
+                    + "special, happy hour, or flash deal running at this exact moment — nearest first, with each "
+                    + "venue's live specials nested and their hours rendered in the venue's own time zone.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Venues with currently-active specials",
+                    content = @Content(schema = @Schema(implementation = LiveVenueResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Coordinates, radius, or paging arguments out of range")
+    })
+    public ResponseEntity<List<LiveVenueResponse>> getLiveVenuesNearby(
+            @RequestParam @DecimalMin("-90.0") @DecimalMax("90.0") double latitude,
+            @RequestParam @DecimalMin("-180.0") @DecimalMax("180.0") double longitude,
+            @RequestParam(defaultValue = "5.0") @Min(1) @Max(100) double radiusInMiles,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+            @RequestParam(defaultValue = "0") @Min(0) int offset) {
+
+        log.debug("Scanning live specials around coordinates: ({}, {}) within radius: {} miles",
+                latitude, longitude, radiusInMiles);
+
+        double radiusInMeters = milesToMeters(radiusInMiles);
+
+        List<LiveVenueResponse> response =
+                venueService.getLiveVenuesNearby(latitude, longitude, radiusInMeters, limit, offset);
+
+        log.debug("Found {} venues with live specials", response.size());
+
         return ResponseEntity.ok(response);
     }
 
@@ -110,6 +150,5 @@ public class VenueController {
         venueService.deleteVenue(id);
 
         log.info("Successfully removed venue ID: {}", id);
-
     }
 }

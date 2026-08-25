@@ -5,5 +5,6 @@ public record VenueResponse(
         String name,
         String address,
         Double latitude,
-        Double longitude
+        Double longitude,
+        String timeZone
 ) {}

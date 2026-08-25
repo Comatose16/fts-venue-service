@@ -20,6 +20,8 @@ USER appuser
 
 COPY --from=builder /app/target/*.jar app.jar
 
-EXPOSE 8080
+# 8080 serves the API. 8081 serves actuator only — keep it off the public
+# listener and reachable from the VPC / monitoring stack alone.
+EXPOSE 8080 8081
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

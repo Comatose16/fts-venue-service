@@ -1,7 +1,8 @@
 package com.forthestreets.venueservice.domain;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
+
+import java.time.Instant;
 
 @Entity
 @Table(name = "events")
@@ -18,11 +19,19 @@ public abstract class Event {
 
     private String description;
 
+    /**
+     * Absolute start of the window, stored as TIMESTAMPTZ.
+     *
+     * <p>Deliberately {@link Instant} rather than {@code LocalDateTime}: a special
+     * that runs "4pm to 7pm" is a fact about a specific moment on Earth, not about
+     * whatever zone the database server was configured with. Render it in the
+     * venue's own zone at the API edge.
+     */
     @Column(name = "start_time", nullable = false)
-    private LocalDateTime startTime;
+    private Instant startTime;
 
     @Column(name = "end_time", nullable = false)
-    private LocalDateTime endTime;
+    private Instant endTime;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "venue_id", nullable = false)
@@ -32,12 +41,25 @@ public abstract class Event {
     protected Event() {}
 
     // Convenience Constructor
-    public Event(String title, String description, LocalDateTime startTime, LocalDateTime endTime, Venue venue) {
+    public Event(String title, String description, Instant startTime, Instant endTime, Venue venue) {
         this.title = title;
         this.description = description;
         this.startTime = startTime;
         this.endTime = endTime;
         this.venue = venue;
+    }
+
+    /**
+     * The discriminator value for this subtype, as stored in {@code events.event_type}.
+     *
+     * <p>Declared abstract rather than read reflectively from {@code @DiscriminatorValue},
+     * so it stays correct when Hibernate hands back a proxy.
+     */
+    public abstract String getEventType();
+
+    /** True when this event's window contains the given instant, inclusive at both ends. */
+    public boolean isActiveAt(Instant moment) {
+        return !startTime.isAfter(moment) && !endTime.isBefore(moment);
     }
 
     // Explicit Getters and Setters
@@ -50,11 +72,11 @@ public abstract class Event {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
-    public LocalDateTime getStartTime() { return startTime; }
-    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+    public Instant getStartTime() { return startTime; }
+    public void setStartTime(Instant startTime) { this.startTime = startTime; }
 
-    public LocalDateTime getEndTime() { return endTime; }
-    public void setEndTime(LocalDateTime endTime) { this.endTime = endTime; }
+    public Instant getEndTime() { return endTime; }
+    public void setEndTime(Instant endTime) { this.endTime = endTime; }
 
     public Venue getVenue() { return venue; }
     public void setVenue(Venue venue) { this.venue = venue; }
