@@ -1,0 +1,18 @@
+# Keep the build context to source and build descriptors only.
+# Without this, .idea/dataSources alone ships ~1.8MB of IntelliJ database
+# metadata to the daemon on every build.
+.git/
+.github/
+.idea/
+*.iml
+*.iws
+*.ipr
+
+target/
+!.mvn/wrapper/maven-wrapper.properties
+
+infra/
+.env
+**/.DS_Store
+HELP.md
+_to_delete/

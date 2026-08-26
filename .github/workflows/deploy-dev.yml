@@ -1,0 +1,159 @@
+name: Deploy to Dev
+
+# develop is the dev environment's source of truth. Every merge that passes CI
+# lands on AWS.
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch: # redeploy the current develop on demand
+
+# One deploy at a time. Two overlapping ECS rollouts is how a service ends up
+# oscillating between two images.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # required to mint the OIDC token AWS trades for credentials
+  contents: read
+
+jobs:
+  # Same job definition CI runs, invoked here so a deploy can never outrun a
+  # failing test suite.
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Build, push, and roll the service
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Repository variables and any protection rules live on this GitHub
+    # environment: Settings -> Environments -> development.
+    environment:
+      name: development
+      url: ${{ vars.SERVICE_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Derive image tags
+        id: meta
+        run: |
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          echo "image_tag=dev-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "moving_tag=dev-latest"      >> "$GITHUB_OUTPUT"
+
+      # No long-lived AWS keys anywhere. GitHub mints a short-lived OIDC token,
+      # AWS trades it for temporary credentials scoped to this role alone.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-deploy-dev-${{ github.run_id }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Layer caching via the GitHub Actions cache. Because the Dockerfile
+      # copies pom.xml and resolves dependencies before copying src, an
+      # unchanged pom means the whole dependency layer is restored rather than
+      # re-downloaded.
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          provenance: false
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.meta.outputs.image_tag }}
+            ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.meta.outputs.moving_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Report-only for now. Flip exit-code to 1 once you have looked at what it
+      # finds and are prepared to have it block a deploy.
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.meta.outputs.image_tag }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      # Terraform owns the shape of the task definition; CI only swaps the image
+      # in it. Pulling the live definition rather than committing a JSON file
+      # means infrastructure changes do not have to be mirrored in this repo.
+      - name: Download current task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "${{ vars.ECS_TASK_FAMILY }}" \
+            --query taskDefinition \
+            > task-definition.json
+
+      - name: Insert the new image
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ vars.ECS_CONTAINER_NAME }}
+          image: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.meta.outputs.image_tag }}
+
+      # wait-for-service-stability turns this step into the actual verdict: it
+      # blocks until ECS reports the new tasks healthy behind the load balancer.
+      # The service's deployment circuit breaker rolls back on failure, so a red
+      # build here means dev is still running the previous image, not broken.
+      - name: Deploy to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: ${{ vars.ECS_SERVICE }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          URL="${{ vars.SERVICE_URL }}"
+          echo "Checking ${URL}/api/v1/venues/nearby"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o /tmp/body.txt -w '%{http_code}' \
+              "${URL}/api/v1/venues/nearby?latitude=33.9456&longitude=-118.3418&radiusInMiles=5" || true)
+            if [ "$code" = "200" ]; then
+              echo "OK — venues returned:"
+              head -c 500 /tmp/body.txt
+              exit 0
+            fi
+            echo "attempt ${attempt}: HTTP ${code}, retrying in 10s"
+            sleep 10
+          done
+          echo "Smoke test failed. Deployed image is live but not answering."
+          exit 1
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Dev deploy"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Image tag | \`${{ steps.meta.outputs.image_tag }}\` |"
+            echo "| Commit | ${{ github.sha }} |"
+            echo "| Service | ${{ vars.ECS_SERVICE }} |"
+            echo "| URL | ${{ vars.SERVICE_URL }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

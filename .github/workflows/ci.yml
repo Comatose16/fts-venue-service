@@ -1,0 +1,63 @@
+name: CI/CD
+
+# Runs on every push and every pull request. This is the gate: deploy-dev.yml
+# will not run unless this has passed for the same commit.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_call: # so deploy-dev.yml can reuse this exact job
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+
+      # setup-java caches ~/.m2/repository but not ~/.m2/wrapper, so without
+      # this the wrapper re-downloads the whole Maven distribution every run.
+      - name: Cache Maven wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      # The integration tests start a PostGIS container through Testcontainers.
+      # GitHub-hosted Ubuntu runners ship a working Docker daemon, so there is
+      # nothing to install — but if this ever moves to a self-hosted runner,
+      # that daemon is the dependency to check first.
+      - name: Build and test
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Publish test report
+        uses: mikepenz/action-junit-report@v4
+        if: always()
+        with:
+          report_paths: '**/target/surefire-reports/TEST-*.xml'
+          detailed_summary: true
+          include_passed: false
+
+      - name: Upload failure logs
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          retention-days: 7

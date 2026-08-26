@@ -1,0 +1,47 @@
+# Dev environment: RDS PostGIS on AWS, seeded with dev data, verbose logging,
+# no telemetry collector deployed yet.
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:fts_dev}?sslmode=require
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 20000
+  flyway:
+    locations:
+      - classpath:db/migration
+      # Dev is the one deployed environment that gets seed venues, so there is
+      # something to hit /live against. Stage and prod load db/migration only.
+      - classpath:db/devdata
+  jpa:
+    # Surfaces N+1s and accidental full scans while there is still time to fix them.
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+management:
+  # No OTel Collector runs in dev yet. Sampling at zero means no spans are
+  # produced at all, so the exporter has nothing to fail to deliver — flip this
+  # to 1.0 and set OTLP_ENDPOINT the day a collector exists.
+  tracing:
+    sampling:
+      probability: 0.0
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logs:
+    export:
+      enabled: false
+  opentelemetry:
+    resource-attributes:
+      "service.name": venue-service-dev
+      "deployment.environment": dev
+
+logging:
+  level:
+    root: INFO
+    com.forthestreets: DEBUG
