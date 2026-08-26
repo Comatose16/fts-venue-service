@@ -24,9 +24,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 @WebMvcTest(controllers = VenueController.class)
 @DisplayName("🎯 Venue HTTP Request Validation Tests")
+@ActiveProfiles("test")
 class VenueControllerValidationTest {
 
     public static final String VENUES_API_PATH = "/api/v1/venues";

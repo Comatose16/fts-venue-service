@@ -23,7 +23,8 @@ public class OpenApiConfig {
                         .license(new License().name("Proprietary")))
                 .servers(List.of(
                         new Server().url("http://localhost:8080").description("Local Development"),
-                        new Server().url("https://sandbox.forthestreets.app").description("Sandbox Environment"),
+                        new Server().url("https://dev.forthestreets.app").description("Dev Environment"),
+                        new Server().url("https://stage.forthestreets.app").description("Staging Environment"),
                         new Server().url("https://api.forthestreets.app").description("Production")
                 ));
     }

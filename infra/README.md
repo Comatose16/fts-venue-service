@@ -41,6 +41,54 @@ it at container start.
 
 Rough dev cost: ALB ~$16 + RDS db.t4g.micro ~$13 + Fargate Spot ~$4 ≈ **$33/month**.
 
+## Where these commands run
+
+Terraform needs AWS credentials and a shell. It does **not** need to be your
+laptop. The reference environment for this repo is **AWS CloudShell** — a
+browser terminal in the AWS console, already authenticated as your console
+identity, nothing to install locally.
+
+Two things about CloudShell worth knowing before you start:
+
+- `$HOME` persists across sessions but is capped at **1 GB**. The AWS Terraform
+  provider alone is ~600 MB, so keep the binary in `~/bin` and do the actual
+  work under `/tmp`, which is wiped on restart. That is safe: state lives in S3,
+  not on disk. After a restart, re-clone and `terraform init` picks up exactly
+  where you left off.
+- CloudShell's own region is irrelevant. The provider block pins `us-west-1`,
+  so resources land there no matter which region you opened the shell in.
+
+### CloudShell setup (once)
+
+```bash
+aws sts get-caller-identity        # confirm who you are before creating anything
+
+mkdir -p ~/bin && cd ~/bin
+TF_VER=$(curl -fsSL https://api.releases.hashicorp.com/v1/releases/terraform/latest | jq -r .version)
+curl -fsSL -o tf.zip "https://releases.hashicorp.com/terraform/${TF_VER}/terraform_${TF_VER}_linux_amd64.zip"
+unzip -oq tf.zip && rm tf.zip
+echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashrc
+export PATH="$HOME/bin:$PATH"
+terraform -version                 # must be >= 1.10 for S3 native locking
+```
+
+### Each CloudShell session
+
+`/tmp` is empty after a restart, so this is the resume point:
+
+```bash
+export PATH="$HOME/bin:$PATH"
+export TF_PLUGIN_CACHE_DIR=/tmp/tfcache && mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+cd /tmp && rm -rf vendor-service
+git clone https://github.com/Comatose16/vendor-service.git
+cd vendor-service && git checkout develop
+```
+
+A private repo will prompt for credentials: username is your GitHub handle,
+password is a **personal access token** (github.com → Settings → Developer
+settings → Personal access tokens), not your account password.
+
 ## First run
 
 Everything below is one-time. You need Terraform ≥ 1.10 and AWS credentials

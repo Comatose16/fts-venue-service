@@ -1,0 +1,35 @@
+# Test profile — activated by @ActiveProfiles("test").
+#
+# IMPORTANT: this file is deliberately NOT named application.yml. A bare
+# application.yml in src/test/resources does not merge with the one in
+# src/main/resources — it shadows it completely, because both resolve to
+# classpath:/application.yml and test resources come first. That silently drops
+# spring.application.name, the JPA dialect, and the actuator config.
+#
+# A profile-specific file layers on top of the base config instead of replacing
+# it, which is what we actually want.
+spring:
+  flyway:
+    enabled: true
+    # Pins Flyway to schema migrations only. Without this it works by accident —
+    # db/devdata happens to be off the default locations list — and the day
+    # someone adds a location to the base config, every assertion about row
+    # counts starts failing for reasons that are hard to see.
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+# The base config puts actuator on a fixed 8081. Under @SpringBootTest with a
+# RANDOM_PORT web environment that would still bind 8081 for real, so parallel
+# or repeated runs collide. -1 turns the separate management listener off; no
+# test asserts on actuator.
+management:
+  server:
+    port: -1
+
+logging:
+  level:
+    root: WARN
+    com.forthestreets: INFO
+    org.testcontainers: INFO
