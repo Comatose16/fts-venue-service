@@ -55,7 +55,7 @@ jobs:
       # No long-lived AWS keys anywhere. GitHub mints a short-lived OIDC token,
       # AWS trades it for temporary credentials scoped to this role alone.
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -66,14 +66,14 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       # Layer caching via the GitHub Actions cache. Because the Dockerfile
       # copies pom.xml and resolves dependencies before copying src, an
       # unchanged pom means the whole dependency layer is restored rather than
       # re-downloaded.
       - name: Build and push image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
