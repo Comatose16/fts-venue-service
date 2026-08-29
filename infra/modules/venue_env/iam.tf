@@ -71,6 +71,15 @@ resource "aws_iam_role" "task" {
 # decides *who* may assume it; this decides what they may then do.
 # ---------------------------------------------------------------------------
 
+# The deploy workflow has to pass a full ARN to configure-aws-credentials, not
+# a role name. Resolving it here means the GitHub variable can be copied from
+# the module output instead of being assembled by hand from an account ID.
+data "aws_iam_role" "github_actions" {
+  count = var.github_actions_role_name == "" ? 0 : 1
+
+  name = var.github_actions_role_name
+}
+
 data "aws_iam_policy_document" "github_deploy" {
   statement {
     sid       = "ECRAuth"

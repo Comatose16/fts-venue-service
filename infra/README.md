@@ -151,7 +151,7 @@ Add these as *environment variables* (not secrets — none are sensitive):
 
 | Variable | Where it comes from |
 |---|---|
-| `AWS_ROLE_ARN` | ARN of your `GitHubActions-FTS-Dev` role |
+| `AWS_ROLE_ARN` | from the output above — the full `arn:aws:iam::<account>:role/GitHubActions-FTS-Dev`, not the bare role name |
 | `AWS_REGION` | `us-west-1` |
 | `ECR_REPOSITORY` | from the output above |
 | `ECS_CLUSTER` | from the output above |

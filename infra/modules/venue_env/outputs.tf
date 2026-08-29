@@ -43,6 +43,7 @@ output "db_secret_arn" {
 output "github_actions_variables" {
   description = "Copy these into the GitHub environment as repository variables."
   value = {
+    AWS_ROLE_ARN        = var.github_actions_role_name == "" ? "" : data.aws_iam_role.github_actions[0].arn
     AWS_REGION          = var.aws_region
     ECR_REPOSITORY      = data.aws_ecr_repository.this.name
     ECS_CLUSTER         = aws_ecs_cluster.this.name
