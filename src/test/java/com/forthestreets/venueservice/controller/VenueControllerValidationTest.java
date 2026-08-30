@@ -272,6 +272,62 @@ class VenueControllerValidationTest {
          }
     }
 
+    @Nested
+    @DisplayName("🚨 Nearby Request Binding Failures")
+    class GetVenuesNearbyBindingTests {
+
+        @Test
+        @DisplayName("Binding Failure: Omitting latitude should be a 400, not a 500")
+        void shouldRejectMissingLatitude() throws Exception {
+            MvcResult result = mockMvc.perform(get(VENUES_NEARBY_API_PATH)
+                            .param("longitude", "-118.3418")
+                            .param("radiusInMiles", "5"))
+                    .andExpect(status().isBadRequest())
+                    .andReturn();
+
+            assertThat(bindingErrorsFrom(result))
+                    .isNotNull()
+                    .containsKey("latitude");
+
+            verifyNoInteractions(venueService);
+        }
+
+        @Test
+        @DisplayName("Binding Failure: Omitting every parameter should be a 400, not a 500")
+        void shouldRejectRequestWithNoParameters() throws Exception {
+            mockMvc.perform(get(VENUES_NEARBY_API_PATH))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(venueService);
+        }
+
+        @Test
+        @DisplayName("Binding Failure: A non-numeric latitude should be a 400, not a 500")
+        void shouldRejectUnparseableLatitude() throws Exception {
+            MvcResult result = performNearbyRequest("not-a-number", "-118.3418", "5")
+                    .andExpect(status().isBadRequest())
+                    .andReturn();
+
+            assertThat(bindingErrorsFrom(result))
+                    .isNotNull()
+                    .containsKey("latitude");
+
+            verifyNoInteractions(venueService);
+        }
+
+        private Map<String, String> bindingErrorsFrom(MvcResult result) throws Exception {
+            Map<String, Object> responseBody = objectMapper.readValue(
+                    result.getResponse().getContentAsString(), new TypeReference<>() {
+                    });
+
+            assertThat(responseBody).containsEntry("status", 400);
+
+            @SuppressWarnings("unchecked")
+            Map<String, String> errors = (Map<String, String>) responseBody.get("errors");
+            return errors;
+        }
+    }
+
     private @NonNull ResultActions performNearbyRequest(String latititude, String longitude, String radiusInMiles) throws Exception {
         return mockMvc.perform(get(VENUES_NEARBY_API_PATH)
                         .contentType(MediaType.APPLICATION_JSON)

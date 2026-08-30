@@ -9,9 +9,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -99,6 +101,46 @@ public class GlobalExceptionHandler {
         });
 
         Map<String, Object> body = createErrorBody(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+        body.put("errors", errors);
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    /*
+     * Spring raises these two before a handler method is ever invoked, so they never
+     * reach the @Valid machinery above. Without an explicit handler the catch-all below
+     * claims them and reports a client mistake as a 500 server crash.
+     */
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingRequestParameter(
+            MissingServletRequestParameterException ex,
+            HttpServletRequest request) {
+
+        log.warn("Missing request parameter alert: '{}' | Path requested: '{}'", ex.getParameterName(), request.getRequestURI());
+
+        Map<String, String> errors = new HashMap<>();
+        errors.put(ex.getParameterName(), "Required request parameter is missing");
+
+        Map<String, Object> body = createErrorBody(HttpStatus.BAD_REQUEST,
+                "Required request parameter '" + ex.getParameterName() + "' is missing.", request);
+        body.put("errors", errors);
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodArgumentTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request) {
+
+        log.warn("Unparseable request parameter alert: '{}' | Path requested: '{}'", ex.getName(), request.getRequestURI());
+
+        Map<String, String> errors = new HashMap<>();
+        errors.put(ex.getName(), "Value '" + ex.getValue() + "' could not be read as the expected type");
+
+        Map<String, Object> body = createErrorBody(HttpStatus.BAD_REQUEST,
+                "Request parameter '" + ex.getName() + "' is not a valid value.", request);
         body.put("errors", errors);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
