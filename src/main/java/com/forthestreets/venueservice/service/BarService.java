@@ -1,8 +1,6 @@
 package com.forthestreets.venueservice.service;
 
 import com.forthestreets.venueservice.domain.Event;
-import com.forthestreets.venueservice.domain.HappyHour;
-import com.forthestreets.venueservice.domain.Special;
 import com.forthestreets.venueservice.domain.Venue;
 import com.forthestreets.venueservice.dto.LiveVenueResponse;
 import com.forthestreets.venueservice.dto.NearbyVenueResponse;
@@ -10,6 +8,7 @@ import com.forthestreets.venueservice.dto.SpecialResponse;
 import com.forthestreets.venueservice.dto.VenueRequest;
 import com.forthestreets.venueservice.dto.VenueResponse;
 import com.forthestreets.venueservice.exception.VenueNotFoundException;
+import com.forthestreets.venueservice.mapper.EventMapper;
 import com.forthestreets.venueservice.repository.EventRepository;
 import com.forthestreets.venueservice.repository.NearbyVenueProjection;
 import com.forthestreets.venueservice.repository.VenueRepository;
@@ -23,9 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -34,10 +31,6 @@ import java.util.stream.Collectors;
 public class BarService implements VenueService {
 
     private static final Logger log = LoggerFactory.getLogger(BarService.class);
-
-    /** "4:00 PM" — how the hours are printed on the bar's front door. */
-    private static final DateTimeFormatter WALL_CLOCK =
-            DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 
     private final VenueRepository venueRepository;
     private final EventRepository eventRepository;
@@ -168,36 +161,7 @@ public class BarService implements VenueService {
                 zone.getId(),
                 round(meters),
                 round(GeometryUtils.metersToMiles(meters)),
-                specials.stream().map(special -> mapToSpecialResponse(special, zone)).toList()
-        );
-    }
-
-    private static SpecialResponse mapToSpecialResponse(Event event, ZoneId zone) {
-        String drinkSpecials = null;
-        String foodSpecials = null;
-        String conditions = null;
-
-        switch (event) {
-            case HappyHour happyHour -> {
-                drinkSpecials = happyHour.getDrinkSpecialsDetail();
-                foodSpecials = happyHour.getFoodSpecialsDetail();
-            }
-            case Special special -> conditions = special.getConditionDetails();
-            default -> { /* FlashDeal carries no extra copy of its own */ }
-        }
-
-        return new SpecialResponse(
-                event.getId(),
-                event.getEventType(),
-                event.getTitle(),
-                event.getDescription(),
-                event.getStartTime(),
-                event.getEndTime(),
-                WALL_CLOCK.format(event.getStartTime().atZone(zone)),
-                WALL_CLOCK.format(event.getEndTime().atZone(zone)),
-                drinkSpecials,
-                foodSpecials,
-                conditions
+                specials.stream().map(special -> EventMapper.toResponse(special, zone)).toList()
         );
     }
 

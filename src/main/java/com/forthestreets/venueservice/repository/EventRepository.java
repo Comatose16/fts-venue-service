@@ -46,4 +46,12 @@ public interface EventRepository extends JpaRepository<Event, Long> {
             """)
     List<Event> findActiveEventsForVenues(@Param("venueIds") Collection<Long> venueIds,
                                           @Param("now") Instant now);
+
+    /**
+     * A venue's whole schedule, earliest first.
+     *
+     * <p>Unlike the live sweep this applies no time filter: an operator managing a
+     * venue needs to see expired events in order to clean them up.
+     */
+    List<Event> findByVenueIdOrderByStartTimeAsc(Long venueId);
 }

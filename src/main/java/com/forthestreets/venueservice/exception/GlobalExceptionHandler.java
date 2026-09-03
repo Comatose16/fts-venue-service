@@ -73,9 +73,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
-    @ExceptionHandler(VenueNotFoundException.class)
+    @ExceptionHandler({VenueNotFoundException.class, EventNotFoundException.class})
     public ResponseEntity<Map<String, Object>> handleNotFoundException(
-            VenueNotFoundException ex,
+            VenueException ex,
             HttpServletRequest request) {
 
         log.warn("Resource missing alert: {} | Path requested: {}", ex.getMessage(), request.getRequestURI());
