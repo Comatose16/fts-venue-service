@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("🗓️ Venue Event Service Tests")
-class VenueEventServiceTest {
+class DefaultEventServiceTest {
 
     public static final int GPS_COORDINATE_PROJECTION = 4326;
 
@@ -57,7 +57,7 @@ class VenueEventServiceTest {
     @Mock
     private EventRepository eventRepository;
 
-    private VenueEventService eventService;
+    private DefaultEventService eventService;
     private Venue venue;
 
     @BeforeEach
@@ -72,7 +72,7 @@ class VenueEventServiceTest {
                 LA);
         venue.setId(VENUE_ID);
 
-        eventService = new VenueEventService(venueRepository, eventRepository);
+        eventService = new DefaultEventService(venueRepository, eventRepository);
     }
 
     @Nested
@@ -96,7 +96,7 @@ class VenueEventServiceTest {
             assertThat(response.startTime()).isEqualTo(EXPECTED_START);
             assertThat(response.endTime()).isEqualTo(EXPECTED_END);
 
-            // ...and it renders back as the hours printed on the bar's front door.
+            // ...and it renders back as the hours printed on the venue's front door.
             assertThat(response.localStartTime()).isEqualTo("4:00 PM");
             assertThat(response.localEndTime()).isEqualTo("8:00 PM");
 

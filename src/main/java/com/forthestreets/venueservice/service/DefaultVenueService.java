@@ -1,6 +1,7 @@
 package com.forthestreets.venueservice.service;
 
 import com.forthestreets.venueservice.domain.Event;
+import com.forthestreets.venueservice.domain.FlashDeal;
 import com.forthestreets.venueservice.domain.Venue;
 import com.forthestreets.venueservice.dto.LiveVenueResponse;
 import com.forthestreets.venueservice.dto.NearbyVenueResponse;
@@ -28,15 +29,15 @@ import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
-public class BarService implements VenueService {
+public class DefaultVenueService implements VenueService {
 
-    private static final Logger log = LoggerFactory.getLogger(BarService.class);
+    private static final Logger log = LoggerFactory.getLogger(DefaultVenueService.class);
 
     private final VenueRepository venueRepository;
     private final EventRepository eventRepository;
     private final Clock clock;
 
-    public BarService(VenueRepository venueRepository, EventRepository eventRepository, Clock clock) {
+    public DefaultVenueService(VenueRepository venueRepository, EventRepository eventRepository, Clock clock) {
         this.venueRepository = venueRepository;
         this.eventRepository = eventRepository;
         this.clock = clock;
@@ -66,7 +67,7 @@ public class BarService implements VenueService {
         return venueRepository
                 .findVenuesNearby(latitude, longitude, radiusInMeters, limit, offset)
                 .stream()
-                .map(BarService::mapToNearbyResponse)
+                .map(DefaultVenueService::mapToNearbyResponse)
                 .toList();
     }
 
@@ -90,6 +91,7 @@ public class BarService implements VenueService {
         Map<Long, List<Event>> specialsByVenue = eventRepository
                 .findActiveEventsForVenues(venueIds, now)
                 .stream()
+                .filter(DefaultVenueService::isPubliclyVisible)
                 .collect(Collectors.groupingBy(event -> event.getVenue().getId()));
 
         return venues.stream()
@@ -163,6 +165,18 @@ public class BarService implements VenueService {
                 round(GeometryUtils.metersToMiles(meters)),
                 specials.stream().map(special -> EventMapper.toResponse(special, zone)).toList()
         );
+    }
+
+    /**
+     * A flash deal can be pulled before its window closes, and {@code is_active} is
+     * that switch. No other event type carries one, so nothing else is filtered here.
+     *
+     * <p>The SQL sweep applies the same rule so a venue whose only live event is a
+     * pulled deal never reaches this method; this second check is what stops that
+     * deal appearing among a venue's specials when it has other events running.
+     */
+    private static boolean isPubliclyVisible(Event event) {
+        return !(event instanceof FlashDeal deal) || deal.isActive();
     }
 
     private static ZoneId zoneOf(NearbyVenueProjection venue) {

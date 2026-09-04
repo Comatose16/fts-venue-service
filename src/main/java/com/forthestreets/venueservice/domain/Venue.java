@@ -30,7 +30,7 @@ public class Venue {
      * The venue's local time zone, stored as an IANA id via {@code ZoneIdConverter}.
      *
      * <p>Specials are persisted as absolute instants. This is what turns one back
-     * into the wall-clock time a customer standing outside the bar would read.
+     * into the wall-clock time a customer standing outside the venue would read.
      */
     @Column(name = "time_zone", nullable = false, length = 64)
     private ZoneId timeZone = DEFAULT_TIME_ZONE;

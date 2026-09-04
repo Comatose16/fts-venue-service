@@ -61,8 +61,8 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
      * one special running at {@code now}, nearest first.
      *
      * <p>The EXISTS sub-select is index-backed by {@code idx_events_live} and stops
-     * at the first matching row per venue, so a bar with forty specials costs the
-     * same as a bar with one.
+     * at the first matching row per venue, so a venue with forty specials costs
+     * the same as one with a single special.
      */
     @Query(value = """
             SELECT v.id             AS "id",
@@ -87,6 +87,7 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
                       WHERE e.venue_id   = v.id
                         AND e.start_time <= :now
                         AND e.end_time   >= :now
+                        AND (e.is_active IS NULL OR e.is_active = TRUE)
                   )
             ORDER BY v.location::geography <-> ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
             LIMIT :limit OFFSET :offset

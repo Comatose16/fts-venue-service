@@ -26,7 +26,7 @@ import java.util.Locale;
  */
 public final class EventMapper {
 
-    /** "4:00 PM" — how the hours are printed on the bar's front door. */
+    /** "4:00 PM" — how the hours are printed on the venue's front door. */
     private static final DateTimeFormatter WALL_CLOCK =
             DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 

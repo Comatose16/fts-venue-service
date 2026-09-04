@@ -29,14 +29,14 @@ import java.util.List;
  */
 @Service
 @Transactional(readOnly = true)
-public class VenueEventService implements EventService {
+public class DefaultEventService implements EventService {
 
-    private static final Logger log = LoggerFactory.getLogger(VenueEventService.class);
+    private static final Logger log = LoggerFactory.getLogger(DefaultEventService.class);
 
     private final VenueRepository venueRepository;
     private final EventRepository eventRepository;
 
-    public VenueEventService(VenueRepository venueRepository, EventRepository eventRepository) {
+    public DefaultEventService(VenueRepository venueRepository, EventRepository eventRepository) {
         this.venueRepository = venueRepository;
         this.eventRepository = eventRepository;
     }

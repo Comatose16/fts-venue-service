@@ -41,7 +41,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class BarServiceTest {
+class DefaultVenueServiceTest {
 
     public static final int GPS_COORDINATE_PROJECTION = 4326;
 
@@ -59,7 +59,7 @@ class BarServiceTest {
     @Mock
     private EventRepository eventRepository;
 
-    private BarService venueService;
+    private DefaultVenueService venueService;
 
     private GeometryFactory geometryFactory;
 
@@ -70,7 +70,7 @@ class BarServiceTest {
 
         // A pinned clock, so "what's live right now" is a deterministic question.
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
-        venueService = new BarService(venueRepository, eventRepository, fixedClock);
+        venueService = new DefaultVenueService(venueRepository, eventRepository, fixedClock);
     }
 
     @Nested
@@ -227,7 +227,7 @@ class BarServiceTest {
             assertThat(special.conditions()).isNull();
 
             // The whole point of storing instants plus a venue zone: 23:00Z renders
-            // as the 4:00 PM that is actually printed on the bar's door.
+            // as the 4:00 PM that is actually printed on the venue's door.
             assertThat(special.localStartTime()).isEqualTo("4:00 PM");
             assertThat(special.localEndTime()).isEqualTo("7:00 PM");
         }
