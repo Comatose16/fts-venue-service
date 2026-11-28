@@ -37,6 +37,17 @@ public abstract class Event {
     @JoinColumn(name = "venue_id", nullable = false)
     private Venue venue;
 
+    /**
+     * Whether this event is published.
+     *
+     * <p>The kill switch: an operator can pull an offer that is no longer being
+     * honoured without deleting the row and losing the history. Discovery filters
+     * on it; the admin listing deliberately does not, so a pulled event stays
+     * visible to whoever has to manage it.
+     */
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     // Standard Zero-Arg Constructor required by JPA
     protected Event() {}
 
@@ -57,8 +68,13 @@ public abstract class Event {
      */
     public abstract String getEventType();
 
-    /** True when this event's window contains the given instant, inclusive at both ends. */
-    public boolean isActiveAt(Instant moment) {
+    /**
+     * True when this event's window contains the given instant, inclusive at both ends.
+     *
+     * <p>Named for the window, not for {@link #isActive()}: an event can be running
+     * right now and still be unpublished, and the two questions must not blur.
+     */
+    public boolean isRunningAt(Instant moment) {
         return !startTime.isAfter(moment) && !endTime.isBefore(moment);
     }
 
@@ -80,4 +96,7 @@ public abstract class Event {
 
     public Venue getVenue() { return venue; }
     public void setVenue(Venue venue) { this.venue = venue; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 }

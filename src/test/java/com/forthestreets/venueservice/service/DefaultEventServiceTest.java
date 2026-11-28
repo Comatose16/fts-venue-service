@@ -1,11 +1,9 @@
 package com.forthestreets.venueservice.service;
 
 import com.forthestreets.venueservice.domain.Event;
-import com.forthestreets.venueservice.domain.FlashDeal;
 import com.forthestreets.venueservice.domain.HappyHour;
 import com.forthestreets.venueservice.domain.Special;
 import com.forthestreets.venueservice.domain.Venue;
-import com.forthestreets.venueservice.dto.FlashDealRequest;
 import com.forthestreets.venueservice.dto.HappyHourRequest;
 import com.forthestreets.venueservice.dto.SpecialRequest;
 import com.forthestreets.venueservice.dto.SpecialResponse;
@@ -88,7 +86,7 @@ class DefaultEventServiceTest {
                     "Market Street After-Work Specials",
                     "$2 off all local craft draft beers",
                     LOCAL_START, LOCAL_END,
-                    "$3 Draft Beers", "$5 Cheeseburgers");
+                    "$3 Draft Beers", "$5 Cheeseburgers", null);
 
             SpecialResponse response = eventService.addEvent(VENUE_ID, request);
 
@@ -112,7 +110,7 @@ class DefaultEventServiceTest {
 
             eventService.addEvent(VENUE_ID, new SpecialRequest(
                     "Late Night Wings", "Half price wings after the fourth quarter",
-                    LOCAL_START, LOCAL_END, "Dine-in only, with valid ID"));
+                    LOCAL_START, LOCAL_END, "Dine-in only, with valid ID", null));
 
             assertThat(venue.getEvents()).hasSize(1);
 
@@ -129,28 +127,28 @@ class DefaultEventServiceTest {
         }
 
         @Test
-        @DisplayName("Success: A flash deal with no 'active' flag defaults to live")
-        void shouldDefaultFlashDealToActive() {
+        @DisplayName("Success: An event with no 'active' flag is published")
+        void shouldDefaultToPublished() {
             when(venueRepository.findById(VENUE_ID)).thenReturn(Optional.of(venue));
 
-            eventService.addEvent(VENUE_ID, new FlashDealRequest(
-                    "Game Day IPA Pint Special", "Flash sale on Expatriate West Coast IPA",
-                    LOCAL_START, LOCAL_END, null));
+            eventService.addEvent(VENUE_ID, new SpecialRequest(
+                    "Game Day IPA Pint Special", "Expatriate West Coast IPA, while the keg lasts",
+                    LOCAL_START, LOCAL_END, null, null));
 
-            FlashDeal deal = (FlashDeal) venue.getEvents().getFirst();
-            assertThat(deal.isActive()).isTrue();
+            assertThat(venue.getEvents().getFirst().isActive()).isTrue();
         }
 
         @Test
-        @DisplayName("Success: An explicit 'active: false' pulls the deal without deleting it")
-        void shouldHonourExplicitInactiveFlashDeal() {
+        @DisplayName("Success: An explicit 'active: false' files the event away without deleting it")
+        void shouldHonourExplicitUnpublished() {
             when(venueRepository.findById(VENUE_ID)).thenReturn(Optional.of(venue));
 
-            eventService.addEvent(VENUE_ID, new FlashDealRequest(
-                    "Pulled Deal", null, LOCAL_START, LOCAL_END, false));
+            eventService.addEvent(VENUE_ID, new SpecialRequest(
+                    "Pulled Offer", null, LOCAL_START, LOCAL_END, null, false));
 
-            FlashDeal deal = (FlashDeal) venue.getEvents().getFirst();
-            assertThat(deal.isActive()).isFalse();
+            Event pulled = venue.getEvents().getFirst();
+            assertThat(pulled.isActive()).isFalse();
+            assertThat(venue.getEvents()).hasSize(1);   // filed away, still on the record
         }
 
         @Test
@@ -159,7 +157,7 @@ class DefaultEventServiceTest {
             when(venueRepository.findById(404L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> eventService.addEvent(404L, new HappyHourRequest(
-                    "Orphan", null, LOCAL_START, LOCAL_END, null, null)))
+                    "Orphan", null, LOCAL_START, LOCAL_END, null, null, null)))
                     .isInstanceOf(VenueNotFoundException.class)
                     .hasMessageContaining("404");
 

@@ -2,7 +2,6 @@ package com.forthestreets.venueservice.dto;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.forthestreets.venueservice.domain.FlashDeal;
 import com.forthestreets.venueservice.domain.HappyHour;
 import com.forthestreets.venueservice.domain.Special;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,16 +30,15 @@ import java.time.LocalDateTime;
 )
 @JsonSubTypes({
         @JsonSubTypes.Type(value = HappyHourRequest.class, name = HappyHour.TYPE),
-        @JsonSubTypes.Type(value = FlashDealRequest.class, name = FlashDeal.TYPE),
         @JsonSubTypes.Type(value = SpecialRequest.class,   name = Special.TYPE)
 })
 @Schema(
         description = "An event to attach to a venue. The 'type' property selects the shape.",
         discriminatorProperty = "type",
-        subTypes = { HappyHourRequest.class, FlashDealRequest.class, SpecialRequest.class }
+        subTypes = { HappyHourRequest.class, SpecialRequest.class }
 )
 public sealed interface EventRequest
-        permits HappyHourRequest, FlashDealRequest, SpecialRequest {
+        permits HappyHourRequest, SpecialRequest {
 
     String title();
 
@@ -51,6 +49,17 @@ public sealed interface EventRequest
 
     /** End of the window in the venue's own zone. */
     LocalDateTime localEndTime();
+
+    /**
+     * Whether to publish the event. Absent means yes; only an explicit false
+     * files it away without showing it to anyone.
+     */
+    Boolean active();
+
+    /** Absent means published. */
+    default boolean isActive() {
+        return active() == null || active();
+    }
 
     /**
      * Mirrors the {@code ck_events_window} check constraint at the API edge.

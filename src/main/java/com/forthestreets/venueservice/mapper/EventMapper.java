@@ -1,12 +1,10 @@
 package com.forthestreets.venueservice.mapper;
 
 import com.forthestreets.venueservice.domain.Event;
-import com.forthestreets.venueservice.domain.FlashDeal;
 import com.forthestreets.venueservice.domain.HappyHour;
 import com.forthestreets.venueservice.domain.Special;
 import com.forthestreets.venueservice.domain.Venue;
 import com.forthestreets.venueservice.dto.EventRequest;
-import com.forthestreets.venueservice.dto.FlashDealRequest;
 import com.forthestreets.venueservice.dto.HappyHourRequest;
 import com.forthestreets.venueservice.dto.SpecialRequest;
 import com.forthestreets.venueservice.dto.SpecialResponse;
@@ -44,19 +42,21 @@ public final class EventMapper {
         Instant start = toInstant(request.localStartTime(), zone);
         Instant end = toInstant(request.localEndTime(), zone);
 
-        return switch (request) {
+        Event event = switch (request) {
             case HappyHourRequest happyHour -> new HappyHour(
                     happyHour.title(), happyHour.description(), start, end, venue,
                     happyHour.drinkSpecials(), happyHour.foodSpecials());
-
-            case FlashDealRequest flashDeal -> new FlashDeal(
-                    flashDeal.title(), flashDeal.description(), start, end, venue,
-                    flashDeal.isActive());
 
             case SpecialRequest special -> new Special(
                     special.title(), special.description(), start, end, venue,
                     special.conditions());
         };
+
+        // Outside the switch on purpose: publishing is an Event-level concern now,
+        // not something one subtype happens to carry.
+        event.setActive(request.isActive());
+
+        return event;
     }
 
     public static SpecialResponse toResponse(Event event, ZoneId zone) {
@@ -70,7 +70,7 @@ public final class EventMapper {
                 foodSpecials = happyHour.getFoodSpecialsDetail();
             }
             case Special special -> conditions = special.getConditionDetails();
-            default -> { /* FlashDeal carries no extra copy of its own */ }
+            default -> { /* no other subtype carries extra copy */ }
         }
 
         return new SpecialResponse(
@@ -84,7 +84,8 @@ public final class EventMapper {
                 WALL_CLOCK.format(event.getEndTime().atZone(zone)),
                 drinkSpecials,
                 foodSpecials,
-                conditions
+                conditions,
+                event.isActive()
         );
     }
 

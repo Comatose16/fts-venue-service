@@ -21,6 +21,7 @@
 		<springdoc.version>3.0.3</springdoc.version>
 		<maven.compiler.source>25</maven.compiler.source>
 		<maven.compiler.target>25</maven.compiler.target>
+		<postgresql.version>42.7.12</postgresql.version>
 	</properties>
 	<dependencies>
 		<!-- Spring Boot 4.x Dependencies -->

@@ -1,0 +1,7 @@
+description = "Run backend tests, frontend typecheck, and verify Docker health"
+prompt = """
+Verify the full 'For The Streets' stack:
+1. Run `mvn test` inside `venue-service`.
+2. If `frontend/` exists, run `npm run build` inside `frontend`.
+3. Report a concise status summary of passing/failing checks.
+"""

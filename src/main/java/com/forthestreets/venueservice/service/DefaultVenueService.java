@@ -1,7 +1,6 @@
 package com.forthestreets.venueservice.service;
 
 import com.forthestreets.venueservice.domain.Event;
-import com.forthestreets.venueservice.domain.FlashDeal;
 import com.forthestreets.venueservice.domain.Venue;
 import com.forthestreets.venueservice.dto.LiveVenueResponse;
 import com.forthestreets.venueservice.dto.NearbyVenueResponse;
@@ -91,7 +90,7 @@ public class DefaultVenueService implements VenueService {
         Map<Long, List<Event>> specialsByVenue = eventRepository
                 .findActiveEventsForVenues(venueIds, now)
                 .stream()
-                .filter(DefaultVenueService::isPubliclyVisible)
+                .filter(Event::isActive)
                 .collect(Collectors.groupingBy(event -> event.getVenue().getId()));
 
         return venues.stream()
@@ -165,18 +164,6 @@ public class DefaultVenueService implements VenueService {
                 round(GeometryUtils.metersToMiles(meters)),
                 specials.stream().map(special -> EventMapper.toResponse(special, zone)).toList()
         );
-    }
-
-    /**
-     * A flash deal can be pulled before its window closes, and {@code is_active} is
-     * that switch. No other event type carries one, so nothing else is filtered here.
-     *
-     * <p>The SQL sweep applies the same rule so a venue whose only live event is a
-     * pulled deal never reaches this method; this second check is what stops that
-     * deal appearing among a venue's specials when it has other events running.
-     */
-    private static boolean isPubliclyVisible(Event event) {
-        return !(event instanceof FlashDeal deal) || deal.isActive();
     }
 
     private static ZoneId zoneOf(NearbyVenueProjection venue) {

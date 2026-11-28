@@ -73,7 +73,7 @@ class EventControllerValidationTest {
                     "$2 off all local craft draft beers",
                     Instant.parse("2026-09-04T23:00:00Z"), Instant.parse("2026-09-05T03:00:00Z"),
                     "4:00 PM", "8:00 PM",
-                    "$3 Draft Beers", "$5 Cheeseburgers", null);
+                    "$3 Draft Beers", "$5 Cheeseburgers", null, true);
 
             when(eventService.addEvent(anyLong(), any())).thenReturn(created);
 
@@ -182,7 +182,7 @@ class EventControllerValidationTest {
         void shouldRejectMissingStartTime() throws Exception {
             String noStart = """
                     {
-                      "type": "FLASH_DEAL",
+                      "type": "SPECIAL",
                       "title": "Game Day IPA Pint Special",
                       "localEndTime": "2026-09-04T20:00:00"
                     }

@@ -22,5 +22,6 @@ public record SpecialResponse(
         String localEndTime,
         String drinkSpecials,
         String foodSpecials,
-        String conditions
+        String conditions,
+        boolean active
 ) {}

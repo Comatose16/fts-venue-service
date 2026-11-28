@@ -21,6 +21,8 @@ public record SpecialRequest(
         @NotNull(message = "End time is required")
         LocalDateTime localEndTime,
 
-        String conditions
+        String conditions,
+
+        Boolean active
 
 ) implements EventRequest {}

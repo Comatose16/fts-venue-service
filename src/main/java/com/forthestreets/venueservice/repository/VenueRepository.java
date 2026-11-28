@@ -87,7 +87,7 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
                       WHERE e.venue_id   = v.id
                         AND e.start_time <= :now
                         AND e.end_time   >= :now
-                        AND (e.is_active IS NULL OR e.is_active = TRUE)
+                        AND e.is_active = TRUE
                   )
             ORDER BY v.location::geography <-> ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
             LIMIT :limit OFFSET :offset

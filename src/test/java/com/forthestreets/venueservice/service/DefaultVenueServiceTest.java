@@ -1,7 +1,7 @@
 package com.forthestreets.venueservice.service;
 
 import com.forthestreets.venueservice.domain.Event;
-import com.forthestreets.venueservice.domain.FlashDeal;
+import com.forthestreets.venueservice.domain.Special;
 import com.forthestreets.venueservice.domain.HappyHour;
 import com.forthestreets.venueservice.domain.Venue;
 import com.forthestreets.venueservice.dto.LiveVenueResponse;
@@ -233,8 +233,8 @@ class DefaultVenueServiceTest {
         }
 
         @Test
-        @DisplayName("Success: A FlashDeal carries no drink, food, or condition copy")
-        void shouldMapFlashDealWithoutSubtypeCopy() {
+        @DisplayName("Success: A Special with no fine print maps its subtype copy as null")
+        void shouldMapSpecialWithoutSubtypeCopy() {
             double radiusInMeters = 5000.0;
 
             when(venueRepository.findVenuesNearbyWithLiveSpecials(
@@ -244,19 +244,19 @@ class DefaultVenueServiceTest {
             Venue weavers = new Venue();
             weavers.setId(2L);
 
-            FlashDeal flashDeal = new FlashDeal(
-                    "Game Day IPA Pint Special", "Flash sale",
-                    NOW.minusSeconds(1800), NOW.plusSeconds(7200), weavers, true);
-            flashDeal.setId(200L);
+            Special kegSpecial = new Special(
+                    "Game Day IPA Pint Special", "While the keg lasts",
+                    NOW.minusSeconds(1800), NOW.plusSeconds(2700), weavers, null);
+            kegSpecial.setId(200L);
 
             when(eventRepository.findActiveEventsForVenues(List.of(2L), NOW))
-                    .thenReturn(List.<Event>of(flashDeal));
+                    .thenReturn(List.<Event>of(kegSpecial));
 
             List<LiveVenueResponse> response = venueService.getLiveVenuesNearby(
                     INTUIT_DOME_LAT, INTUIT_DOME_LNG, radiusInMeters, DEFAULT_LIMIT, DEFAULT_OFFSET);
 
             var special = response.getFirst().specials().getFirst();
-            assertThat(special.type()).isEqualTo("FLASH_DEAL");
+            assertThat(special.type()).isEqualTo("SPECIAL");
             assertThat(special.drinkSpecials()).isNull();
             assertThat(special.foodSpecials()).isNull();
             assertThat(special.conditions()).isNull();

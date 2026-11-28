@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn test*)",
+      "Bash(mvn clean compile*)",
+      "Bash(npm run build*)",
+      "Bash(npm run test*)",
+      "Bash(docker compose ps*)"
+    ],
+    "deny": [
+      "Bash(rm -rf*)",
+      "Read(.env)"
+    ]
+  }
+}

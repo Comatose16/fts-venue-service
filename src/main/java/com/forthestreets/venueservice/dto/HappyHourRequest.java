@@ -23,6 +23,8 @@ public record HappyHourRequest(
 
         String drinkSpecials,
 
-        String foodSpecials
+        String foodSpecials,
+
+        Boolean active
 
 ) implements EventRequest {}

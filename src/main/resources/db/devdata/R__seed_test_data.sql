@@ -44,10 +44,10 @@ VALUES
      (SELECT id FROM venues WHERE name = 'The Nile Bar'),
      '$3 Draft Beers', '$5 Cheeseburgers', NULL, TRUE),
 
-    ('FLASH_DEAL',
+    ('SPECIAL',
      'Game Day IPA Pint Special',
-     'Flash sale on Expatriate West Coast IPA',
-     NOW() - INTERVAL '30 minutes', NOW() + INTERVAL '2 hours',
+     'Expatriate West Coast IPA, while the keg lasts',
+     NOW() - INTERVAL '30 minutes', NOW() + INTERVAL '45 minutes',
      (SELECT id FROM venues WHERE name = 'Three Weavers Brewing Company'),
      NULL, NULL, NULL, TRUE),
 
@@ -63,7 +63,7 @@ VALUES
      'Half price wings after the fourth quarter',
      NOW() - INTERVAL '15 minutes', NOW() + INTERVAL '4 hours',
      (SELECT id FROM venues WHERE name = 'Tom''s Watch Bar'),
-     NULL, NULL, 'Dine-in only, with valid ID', NULL),
+     NULL, NULL, 'Dine-in only, with valid ID', TRUE),
 
     -- Deliberately expired. Proves /live filters on the time window rather than
     -- returning everything attached to a nearby venue.
