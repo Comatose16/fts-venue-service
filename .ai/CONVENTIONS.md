@@ -13,6 +13,8 @@
 - **Spatial Coordinates:** Store points as `GEOMETRY(Point, 4326)`. Remember JTS `Coordinate(longitude, latitude)` takes **X (lon) first, Y (lat) second**. Query distances using functional GiST indexes on `((location)::geography)`.
 - **Unit Conversions:** Use JSR 385 (`javax.measure` / Indriya) via `GeoUtil` rather than inline magic numbers.
 
-## Frontend (React 19 + TypeScript + Vite)
-- Use functional components, Tailwind CSS, and strict TypeScript types matching backend DTOs.
-- Target Inglewood, CA center coordinates (`33.9617, -118.3531`) by default.
+## Mobile App (React Native + Expo + TypeScript + NativeWind)
+- **Framework:** Mobile-only app built with Expo, Expo Router (file-based navigation in `mobile/app/`), and NativeWind v4. Do not add Vite or web-only DOM libraries.
+- **Design System:** Use `Anton` for display headings and `Public Sans` for body copy via `expo-font`. Near-black canvas (`#0D0C0A`) with user-toggled Light Mode in the Filter sheet (no auto-switching). Primary amber (`#F2A541`) and coral-red (`#FF6A58`) for the "Ending Soon" tier.
+- **Business Logic:** Compute the red "Ending Soon" treatment client-side from `endTime` (e.g., `< 60 min` remaining), never as a backend event type. Backend event types are `HAPPY_HOUR` and `SPECIAL`.
+- **Geolocation & API:** Use `expo-location` for GPS coordinates, falling back to Inglewood, CA center (`33.9617, -118.3531`). Configure API base URL via `EXPO_PUBLIC_API_BASE_URL`.
