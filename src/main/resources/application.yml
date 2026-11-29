@@ -1,6 +1,6 @@
 spring:
   application:
-    name: venue-service
+    name: fts-venue-service
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
