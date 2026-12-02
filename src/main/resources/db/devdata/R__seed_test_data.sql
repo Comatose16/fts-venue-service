@@ -32,7 +32,7 @@ VALUES
      ST_SetSRID(ST_MakePoint(-118.353010, 33.962100), 4326),
      'America/Los_Angeles');
 
--- NOW() returns timestamptz, so these windows are anchored to real instants
+-- NOW() returns timestamps, so these windows are anchored to real instants
 -- and stay correct whatever zone the container clock happens to be set to.
 INSERT INTO events (event_type, title, description, start_time, end_time, venue_id,
                     drink_specials_detail, food_specials_detail, condition_details, is_active)
