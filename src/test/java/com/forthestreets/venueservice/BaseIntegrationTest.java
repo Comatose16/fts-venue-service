@@ -22,10 +22,10 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 public abstract class BaseIntegrationTest {
 
-    // We use a dedicated, official PostGIS image that matches our local PostgreSQL version
+    // Multi-arch PostGIS image (arm64 + amd64) matching our local/RDS PostgreSQL 17 + PostGIS 3.5 setup
     @Container
     protected static final PostgreSQLContainer postgisContainer =
-            new PostgreSQLContainer(DockerImageName.parse("postgis/postgis:16-3.4-alpine")
+            new PostgreSQLContainer(DockerImageName.parse("imresamu/postgis:17-3.5-alpine")
                     .asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName("fts_test")
                     .withUsername("fts_test_user")

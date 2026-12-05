@@ -6,7 +6,7 @@
 - **Dependency Injection:** Always use constructor injection (`private final`); never use field `@Autowired`.
 - **Exception Handling:** Throw typed domain exceptions (`VenueNotFoundException`) and handle them in `GlobalExceptionHandler` (`@RestControllerAdvice`).
 - **Logging Symmetry:** Log `INFO` on arrival and successful exit in the `@RestController` layer for state mutations (`POST`, `PUT`, `DELETE`). Keep `GET` queries at `DEBUG`.
-- **Testing:** Use JUnit 5 + **AssertJ** (never Hamcrest). Use `@WebMvcTest` with `@MockitoBean` for controller validation slices, and Testcontainers (`postgis/postgis:17-3.5-alpine`) for repository integration tests.
+- **Testing:** Use JUnit 5 + **AssertJ** (never Hamcrest). Use `@WebMvcTest` with `@MockitoBean` for controller validation slices, and Testcontainers (`imresamu/postgis:17-3.5-alpine`) for repository integration tests.
 
 ## Database (PostgreSQL 17.7 + PostGIS)
 - **Schema Management:** Never set `ddl-auto` to `update` or `create`. Keep `ddl-auto: validate` and manage all schema changes via Flyway (`src/main/resources/db/migration/V{N}__{desc}.sql`).

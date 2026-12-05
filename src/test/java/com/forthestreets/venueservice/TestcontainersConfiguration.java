@@ -13,7 +13,7 @@ class TestcontainersConfiguration {
 	@ServiceConnection
 	public PostgreSQLContainer postgisContainer() {
 		return new PostgreSQLContainer(
-			DockerImageName.parse("postgis/postgis:16-3.4-alpine")
+			DockerImageName.parse("imresamu/postgis:17-3.5-alpine")
 				.asCompatibleSubstituteFor("postgres"));
 	}
 }
